@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Visualiseur de code</title>
+    <style>
+        html, body { height: 100%; margin: 0; background: #1e1e1e; }
+        #editor { width: 100%; height: 100%; }
+    </style>
+</head>
+<body>
+    <div id="editor"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.55.1/min/vs/loader.js"></script>
+    <script>
+        require.config({ paths: { 'vs': 'https://cdn.jsdelivr.net/npm/monaco-editor@0.55.1/min/vs' }});
+
+        require(['vs/editor/editor.main'], async function() {
+            const urlParams = new URLSearchParams(window.location.search);
+            let targetFile = urlParams.get('file');
+
+            // Solution de secours : si le paramètre URL est absent, 
+            // on déduit le fichier cible directement depuis l'URL actuelle si elle se termine par .c, .py ou .h
+            if (!targetFile) {
+                const path = window.location.pathname;
+                if (path.match(/\.(c|py|h)$/)) {
+                    // Extrait le chemin relatif après DéveloppementLinux/
+                    const parts = path.split('DéveloppementLinux/');
+                    if (parts.length > 1 && parts[1]) {
+                        targetFile = parts[1];
+                    }
+                }
+            }
+
+            if (!targetFile) {
+                document.body.innerHTML = "<p style='color:white; padding:20px;'>Aucun fichier source spécifié.</p>";
+                return;
+            }
+
+            try {
+                const response = await fetch(targetFile);
+                if (!response.ok) throw new Error("Fichier introuvable sur le serveur");
+                
+                const codeContent = await response.text();
+
+                let language = 'plaintext';
+                if (targetFile.endsWith('.py')) language = 'python';
+                else if (targetFile.endsWith('.c') || targetFile.endsWith('.h')) language = 'c';
+
+                monaco.editor.create(document.getElementById('editor'), {
+                    value: codeContent,
+                    language: language,
+                    theme: 'vs-dark',
+                    readOnly: true,
+                    automaticLayout: true
+                });
+            } catch (error) {
+                console.error("Erreur :", error);
+                document.body.innerHTML = "<p style='color:red; padding:20px;'>Erreur de chargement du fichier.</p>";
+            }
+        });
+    </script>
+</body>
+</html>
